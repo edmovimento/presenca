@@ -198,7 +198,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Mês / Ano</label>
-              <input type="month" id="select-mes" onchange="renderSheet()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+              <input type="month" id="select-mes" onchange="onSelectMesChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600" />
             </div>
           </div>
 
@@ -784,6 +784,17 @@
       if (found && found.horario) {
         setHoraSelects(found.horario);
       }
+      clearSelectedDates();
+      renderSheet();
+    }
+
+    function onSelectMesChange() {
+      var mesYm = document.getElementById("select-mes").value;
+      var inputData = document.getElementById("input-data");
+      if (mesYm && inputData && (!inputData.value || inputData.value.slice(0, 7) !== mesYm)) {
+        inputData.value = mesYm + "-01";
+      }
+      clearSelectedDates();
       renderSheet();
     }
 
