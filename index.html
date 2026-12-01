@@ -215,8 +215,12 @@
               </div>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Horário</label>
-              <input type="text" id="input-hora" value="17:00 às 18:00 h" placeholder="Ex: 17:00 às 18:00 h" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Horário (padrão automático)</label>
+              <div class="flex items-center gap-1.5">
+                <select id="input-hora-ini" onchange="onHoraIniChange()" class="flex-1 rounded-xl border border-slate-300 px-2.5 py-2.5 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"></select>
+                <span class="text-xs font-semibold text-slate-500">às</span>
+                <select id="input-hora-fim" class="flex-1 rounded-xl border border-slate-300 px-2.5 py-2.5 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"></select>
+              </div>
             </div>
           </div>
 
@@ -280,10 +284,16 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-              <input type="checkbox" id="chk-auto-stamp" checked onchange="renderSheet()" class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600" />
-              Incluir minha assinatura e carimbo nas linhas preenchidas
-            </label>
+            <div class="flex flex-col gap-1.5">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input type="checkbox" id="chk-auto-stamp" checked onchange="renderSheet()" class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600" />
+                Incluir minha assinatura e carimbo nas linhas preenchidas
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input type="checkbox" id="chk-show-address" checked onchange="toggleAddress()" class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600" />
+                Incluir endereço na folha de impressão
+              </label>
+            </div>
             <button type="button" id="pro-btn-save" onclick="saveProSignature()"
               class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-5 rounded-xl shadow-sm transition text-sm">
               ✅ Registrar Presença Assinada
@@ -319,7 +329,7 @@
           <div class="text-right text-xs text-slate-700 space-y-0.5">
             <p class="font-bold text-slate-900">Profissional: Vinicius Corrêa Tafarelo</p>
             <p>CREF. 091220-G/SP • CNPJ: 26.793.271/0001-35</p>
-            <p class="text-[11px] text-slate-600">Tv. Cesar Cosin, s/n - Caxambu, Jundiaí - SP, 13218-668</p>
+            <p id="print-address" class="text-[11px] text-slate-600">Tv. Cesar Cosin, s/n - Caxambu, Jundiaí - SP, 13218-668</p>
           </div>
         </div>
 
@@ -405,7 +415,11 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Horário Padrão</label>
-          <input type="text" id="new-aluno-hora" value="17:00 às 18:00 h" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <div class="flex items-center gap-2">
+            <select id="new-aluno-hora-ini" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+            <span class="text-xs font-semibold text-slate-500">às</span>
+            <select id="new-aluno-hora-fim" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+          </div>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
@@ -630,6 +644,61 @@
     // =========================================================
     // MODO PROFISSIONAL
     // =========================================================
+    function populateTimeSelects() {
+      var slots = [];
+      for (var h = 7; h <= 21; h++) {
+        var hh = h < 10 ? "0" + h : "" + h;
+        slots.push(hh + ":00");
+        if (h < 21) slots.push(hh + ":30");
+      }
+      ["input-hora-ini", "input-hora-fim", "new-aluno-hora-ini", "new-aluno-hora-fim"].forEach(function(id) {
+        var sel = document.getElementById(id);
+        if (!sel) return;
+        sel.innerHTML = "";
+        slots.forEach(function(t) {
+          var opt = document.createElement("option");
+          opt.value = t;
+          opt.textContent = t;
+          sel.appendChild(opt);
+        });
+      });
+      setHoraSelects("17:00 às 18:00 h");
+    }
+
+    function setHoraSelects(horaStr, iniId, fimId) {
+      var iId = iniId || "input-hora-ini";
+      var fId = fimId || "input-hora-fim";
+      var matches = String(horaStr || "").match(/\d{1,2}:\d{2}/g);
+      var ini = (matches && matches[0]) ? matches[0].padStart(5, "0") : "17:00";
+      var fim = (matches && matches[1]) ? matches[1].padStart(5, "0") : "18:00";
+      var sIni = document.getElementById(iId);
+      var sFim = document.getElementById(fId);
+      if (sIni) sIni.value = ini;
+      if (sFim) sFim.value = fim;
+    }
+
+    function getFormattedHora(iniId, fimId) {
+      var iId = iniId || "input-hora-ini";
+      var fId = fimId || "input-hora-fim";
+      var sIni = document.getElementById(iId);
+      var sFim = document.getElementById(fId);
+      var ini = sIni ? sIni.value : "17:00";
+      var fim = sFim ? sFim.value : "18:00";
+      return ini + " às " + fim + " h";
+    }
+
+    function onHoraIniChange() {
+      var ini = document.getElementById("input-hora-ini").value;
+      var parts = ini.split(":");
+      var nextH = parseInt(parts[0], 10) + 1;
+      if (nextH > 21) nextH = 21;
+      var fim = (nextH < 10 ? "0" + nextH : "" + nextH) + ":" + parts[1];
+      var sFim = document.getElementById("input-hora-fim");
+      if (sFim && Array.from(sFim.options).some(function(o) { return o.value === fim; })) {
+        sFim.value = fim;
+      }
+    }
+
     function initProMode() {
       document.getElementById("pro-view").classList.remove("hidden");
 
@@ -651,6 +720,7 @@
       document.getElementById("input-data").value = isoToday;
       document.getElementById("select-mes").value = isoToday.slice(0, 7);
 
+      populateTimeSelects();
       populateStudentSelect();
       updateSyncBadge();
       initDrawingCanvas("pro-canvas");
@@ -695,7 +765,7 @@
       var nome = document.getElementById("select-aluno").value;
       var found = state.students.find(function(s) { return s.nome === nome; });
       if (found && found.horario) {
-        document.getElementById("input-hora").value = found.horario;
+        setHoraSelects(found.horario);
       }
       renderSheet();
     }
@@ -723,7 +793,7 @@
       var aluno = document.getElementById("select-aluno").value;
       var mesYm = document.getElementById("select-mes").value;
       var dataIso = document.getElementById("input-data").value;
-      var hora = document.getElementById("input-hora").value.trim() || "17:00 às 18:00 h";
+      var hora = getFormattedHora();
 
       if (!aluno || !dataIso) {
         showToast("Selecione a criança e a data da sessão.", "warn");
@@ -850,6 +920,14 @@
     // =========================================================
     // RENDERIZAÇÃO DA FOLHA A4 PAISAGEM (8 LINHAS)
     // =========================================================
+    function toggleAddress() {
+      var chk = document.getElementById("chk-show-address");
+      var el = document.getElementById("print-address");
+      if (chk && el) {
+        el.classList.toggle("hidden", !chk.checked);
+      }
+    }
+
     function renderSheet() {
       var aluno = document.getElementById("select-aluno").value || "—";
       var mesYm = document.getElementById("select-mes").value;
@@ -993,7 +1071,7 @@
       var base = window.location.href.split("?")[0];
       var aluno = document.getElementById("select-aluno").value;
       var dates = getTargetDatesForLink();
-      var hora = document.getElementById("input-hora").value.trim() || "17:00 às 18:00 h";
+      var hora = getFormattedHora();
       var mes = document.getElementById("select-mes").value;
       var qs = new URLSearchParams({
         modo: "pai",
@@ -1044,7 +1122,7 @@
       }
       var aluno = document.getElementById("select-aluno").value;
       var dates = getTargetDatesForLink().map(formatBrDate);
-      var hora = document.getElementById("input-hora").value.trim();
+      var hora = getFormattedHora();
       var url = buildParentUrl();
       var dataTexto = dates.length > 1
         ? "nas datas *" + dates.join(", ") + "*"
@@ -1079,7 +1157,7 @@
     function openNewStudentModal() {
       document.getElementById("new-aluno-nome").value = "";
       document.getElementById("new-aluno-resp").value = "";
-      document.getElementById("new-aluno-hora").value = "17:00 às 18:00 h";
+      setHoraSelects("17:00 às 18:00 h", "new-aluno-hora-ini", "new-aluno-hora-fim");
       document.getElementById("modal-student").classList.remove("hidden");
     }
     function closeNewStudentModal() {
@@ -1088,7 +1166,7 @@
     async function addStudent() {
       var nome = document.getElementById("new-aluno-nome").value.trim();
       var resp = document.getElementById("new-aluno-resp").value.trim();
-      var hora = document.getElementById("new-aluno-hora").value.trim() || "17:00 às 18:00 h";
+      var hora = getFormattedHora("new-aluno-hora-ini", "new-aluno-hora-fim");
       if (!nome) {
         showToast("Informe o nome da criança.", "warn");
         return;
