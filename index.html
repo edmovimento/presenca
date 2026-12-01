@@ -929,4 +929,229 @@
       if (!confirm('Deseja realmente excluir este registro de presença?')) return;
 
       state.records = state.records.filter(r => r.id !== id);
-      localStorage.
+      localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(state.records));
+      renderSheet();
+
+      if (state.scriptUrl) {
+        try {
+          await postToAppsScript({ action: 'delete', id });
+        } catch (err) {
+          console.error('Erro ao excluir na planilha:', err);
+        }
+      }
+    }
+
+    // Link Remoto para os Pais
+    function openShareLinkModal() {
+      if (state.selectedDates.length === 0) {
+        alert('Selecione as datas das sessões antes de gerar o link para os pais.');
+        return;
+      }
+
+      const url = new URL(window.location.href.split('?')[0]);
+      url.searchParams.set('assinar', '1');
+      url.searchParams.set('crianca', document.getElementById('selectCrianca').value);
+      url.searchParams.set('mes', document.getElementById('inputMesAno').value);
+      url.searchParams.set('horario', document.getElementById('inputHorario').value);
+      url.searchParams.set('resp', document.getElementById('inputResponsavel').value);
+      url.searchParams.set('datas', state.selectedDates.join(','));
+      if (state.scriptUrl) {
+        url.searchParams.set('api', state.scriptUrl);
+      }
+
+      document.getElementById('generatedShareUrl').textContent = url.toString();
+      document.getElementById('shareLinkModal').classList.remove('hidden');
+    }
+
+    function closeShareLinkModal() {
+      document.getElementById('shareLinkModal').classList.add('hidden');
+    }
+
+    function copyShareUrl() {
+      const link = document.getElementById('generatedShareUrl').textContent;
+      navigator.clipboard.writeText(link).then(() => {
+        alert('Link copiado! Agora basta colar e enviar para o responsável.');
+      });
+    }
+
+    function sendWhatsAppShare() {
+      const link = document.getElementById('generatedShareUrl').textContent;
+      const crianca = document.getElementById('selectCrianca').value;
+      const datas = state.selectedDates.join(', ');
+      const msg = `Olá! Segue o link da Lista de Presença (Psicomotricidade — Espaço EDM) de *${crianca}* referente às datas *${datas}* para assinatura digital:\n\n${link}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function checkUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('api')) {
+        state.scriptUrl = params.get('api');
+        localStorage.setItem(STORAGE_KEY_URL, state.scriptUrl);
+      }
+
+      if (params.get('assinar') === '1') {
+        state.isRemoteParentMode = true;
+        document.getElementById('remoteParentBanner').classList.remove('hidden');
+
+        const crianca = params.get('crianca');
+        const mes = params.get('mes');
+        const horario = params.get('horario');
+        const resp = params.get('resp');
+        const datas = params.get('datas');
+
+        if (crianca) {
+          if (!state.alunos.some(a => a.nome === crianca)) {
+            state.alunos.push({ nome: crianca, responsavel: resp || '', horario: horario || '17:00 às 18:00 h' });
+            populateAlunosSelect();
+          }
+          document.getElementById('selectCrianca').value = crianca;
+        }
+        if (mes) document.getElementById('inputMesAno').value = mes;
+        if (horario) {
+          document.getElementById('inputHorario').value = horario;
+          state.horarioEditadoManualmente = true;
+        }
+        if (resp) document.getElementById('inputResponsavel').value = resp;
+        if (datas) {
+          state.selectedDates = datas.split(',').filter(Boolean);
+          renderDatesChips();
+        }
+
+        // Abre automaticamente o modal de assinatura para facilitar para o responsável
+        setTimeout(() => openSignModal(), 400);
+      }
+    }
+
+    // Cadastro de Novo Aluno
+    function openAddAlunoModal() {
+      document.getElementById('newAlunoNome').value = '';
+      document.getElementById('newAlunoResp').value = '';
+      document.getElementById('newAlunoHorario').value = '17:00 às 18:00 h';
+      document.getElementById('addAlunoModal').classList.remove('hidden');
+    }
+
+    function closeAddAlunoModal() {
+      document.getElementById('addAlunoModal').classList.add('hidden');
+    }
+
+    async function saveNewAluno() {
+      const nome = document.getElementById('newAlunoNome').value.trim();
+      const responsavel = document.getElementById('newAlunoResp').value.trim();
+      const horario = document.getElementById('newAlunoHorario').value.trim() || '17:00 às 18:00 h';
+
+      if (!nome) {
+        alert('Informe o nome da criança.');
+        return;
+      }
+
+      if (!state.alunos.some(a => a.nome.toLowerCase() === nome.toLowerCase())) {
+        state.alunos.push({ nome, responsavel, horario });
+        localStorage.setItem(STORAGE_KEY_ALUNOS, JSON.stringify(state.alunos));
+      }
+
+      populateAlunosSelect();
+      document.getElementById('selectCrianca').value = nome;
+      onCriancaChange();
+      closeAddAlunoModal();
+
+      if (state.scriptUrl) {
+        try {
+          await postToAppsScript({ action: 'addAluno', nome, responsavel, horario });
+        } catch (err) {
+          console.error('Erro ao salvar aluno na planilha:', err);
+        }
+      }
+    }
+
+    // Integração Google Apps Script
+    function openConfigModal() {
+      document.getElementById('scriptUrlInput').value = state.scriptUrl;
+      document.getElementById('configModal').classList.remove('hidden');
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.add('hidden');
+    }
+
+    function saveScriptUrl() {
+      const url = document.getElementById('scriptUrlInput').value.trim();
+      state.scriptUrl = url;
+      localStorage.setItem(STORAGE_KEY_URL, url);
+      closeConfigModal();
+      updateSyncBadge();
+      if (url) syncFromCloud();
+    }
+
+    function updateSyncBadge() {
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      if (state.scriptUrl) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        text.textContent = 'Planilha Conectada';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        text.textContent = 'Modo Local';
+      }
+    }
+
+    async function syncFromCloud(silent = false) {
+      if (!state.scriptUrl) {
+        if (!silent) openConfigModal();
+        return;
+      }
+
+      const btn = document.getElementById('btnSync');
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(state.scriptUrl);
+        const data = await res.json();
+
+        if (data && data.ok) {
+          if (Array.isArray(data.alunos) && data.alunos.length > 0) {
+            const merged = [...DEFAULT_ALUNOS];
+            data.alunos.forEach(remoteAl => {
+              const idx = merged.findIndex(m => m.nome.toLowerCase() === remoteAl.nome.toLowerCase());
+              if (idx >= 0) merged[idx] = remoteAl;
+              else merged.push(remoteAl);
+            });
+            state.alunos = merged;
+            localStorage.setItem(STORAGE_KEY_ALUNOS, JSON.stringify(state.alunos));
+            populateAlunosSelect();
+          }
+
+          if (Array.isArray(data.presencas)) {
+            state.records = data.presencas;
+            localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(state.records));
+            renderSheet();
+          }
+
+          if (!silent) alert('Sincronizado com a planilha do Google com sucesso!');
+        }
+      } catch (err) {
+        console.error(err);
+        if (!silent) alert('Não foi possível conectar à planilha. Verifique a URL do Apps Script.');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function postToAppsScript(payload) {
+      return fetch(state.scriptUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
