@@ -214,7 +214,7 @@
               </div>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Horário (padrão automático)</label>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Horário da Sessão</label>
               <div class="flex items-center gap-1.5">
                 <select id="input-hora-ini" onchange="onHoraIniChange()" class="flex-1 rounded-xl border border-slate-300 px-2.5 py-2.5 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"></select>
                 <span class="text-xs font-semibold text-slate-500">às</span>
@@ -759,7 +759,7 @@
       }
     }
 
-    function populateStudentSelect() {
+    function populateStudentSelect(preserveTime) {
       var sel = document.getElementById("select-aluno");
       var current = sel.value;
       sel.innerHTML = "";
@@ -769,10 +769,13 @@
         opt.textContent = s.nome;
         sel.appendChild(opt);
       });
-      if (current && state.students.some(function(s) { return s.nome === current; })) {
+      var kept = current && state.students.some(function(s) { return s.nome === current; });
+      if (kept) {
         sel.value = current;
       }
-      onSelectAlunoChange();
+      if (!preserveTime || !kept) {
+        onSelectAlunoChange();
+      }
     }
 
     function onSelectAlunoChange() {
@@ -950,7 +953,7 @@
         if (Array.isArray(json.alunos) && json.alunos.length > 0) {
           state.students = json.alunos;
           safeSetStorage("edm_presenca_students", JSON.stringify(state.students));
-          populateStudentSelect();
+          populateStudentSelect(true);
         }
         if (Array.isArray(json.presencas)) {
           state.records = json.presencas.map(function(r) {
@@ -1356,4 +1359,4 @@
     }
   </script>
 </body>
-</html
+</html>
