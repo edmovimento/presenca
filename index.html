@@ -163,9 +163,6 @@
           <span id="sync-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30">
             ● Modo Local
           </span>
-          <button type="button" onclick="syncFromSheet()" id="btn-sync" class="hidden bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
-            🔄 Atualizar Planilha
-          </button>
           <button type="button" onclick="openConfigModal()" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
             ⚙️ Configurar Planilha
           </button>
@@ -719,7 +716,14 @@
         try { state.students = JSON.parse(savedStudents); } catch (e) {}
       }
       if (savedRecords) {
-        try { state.records = JSON.parse(savedRecords); } catch (e) {}
+        try {
+          state.records = JSON.parse(savedRecords).map(function(r) {
+            return Object.assign({}, r, {
+              mesAno: normalizeMesAno(r.mesAno),
+              dataSessao: normalizeDataBr(r.dataSessao)
+            });
+          });
+        } catch (e) {}
       }
 
       var today = new Date();
@@ -736,20 +740,22 @@
 
       if (state.apiUrl) {
         syncFromSheet(true);
+        setInterval(function() {
+          if (state.apiUrl && !document.hidden) {
+            syncFromSheet(true);
+          }
+        }, 15000);
       }
     }
 
     function updateSyncBadge() {
       var badge = document.getElementById("sync-badge");
-      var btnSync = document.getElementById("btn-sync");
       if (state.apiUrl) {
         badge.textContent = "● Planilha Conectada";
         badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30";
-        btnSync.classList.remove("hidden");
       } else {
         badge.textContent = "● Modo Local (sem planilha)";
         badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30";
-        btnSync.classList.add("hidden");
       }
     }
 
@@ -903,6 +909,38 @@
       }
     }
 
+    function pad2(n) {
+      return n < 10 ? "0" + n : String(n);
+    }
+
+    function normalizeDataBr(val) {
+      if (!val) return "";
+      var s = String(val).trim();
+      var mBr = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (mBr) return pad2(parseInt(mBr[1], 10)) + "/" + pad2(parseInt(mBr[2], 10)) + "/" + mBr[3];
+      var mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (mIso) return mIso[3] + "/" + mIso[2] + "/" + mIso[1];
+      var d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
+      }
+      return s;
+    }
+
+    function normalizeMesAno(val) {
+      if (!val) return "";
+      var s = String(val).trim();
+      var mBr = s.match(/^(\d{1,2})\/(\d{4})$/);
+      if (mBr) return pad2(parseInt(mBr[1], 10)) + "/" + mBr[2];
+      var mYm = s.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
+      if (mYm) return mYm[2] + "/" + mYm[1];
+      var d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return pad2(d.getMonth() + 1) + "/" + d.getFullYear();
+      }
+      return s;
+    }
+
     async function syncFromSheet(silent) {
       if (!state.apiUrl) return;
       try {
@@ -915,7 +953,12 @@
           populateStudentSelect();
         }
         if (Array.isArray(json.presencas)) {
-          state.records = json.presencas;
+          state.records = json.presencas.map(function(r) {
+            return Object.assign({}, r, {
+              mesAno: normalizeMesAno(r.mesAno),
+              dataSessao: normalizeDataBr(r.dataSessao)
+            });
+          });
           safeSetStorage("edm_presenca_records", JSON.stringify(state.records));
         }
         renderSheet();
@@ -1313,4 +1356,4 @@
     }
   </script>
 </body>
-</html>
+</html
