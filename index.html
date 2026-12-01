@@ -519,9 +519,9 @@
     function initParentMode(params) {
       document.getElementById("parent-view").classList.remove("hidden");
       var aluno = params.get("aluno") || "Aluno";
-      var datasParam = params.get("datas") || params.get("data") || new Date().toISOString().slice(0, 10);
+      var datasParam = params.get("datas") || params.get("data") || localIsoToday();
       var datasIso = datasParam.split(",").map(function(s) { return s.trim(); }).filter(Boolean);
-      if (datasIso.length === 0) datasIso = [new Date().toISOString().slice(0, 10)];
+      if (datasIso.length === 0) datasIso = [localIsoToday()];
       var datasBr = datasIso.map(formatBrDate);
 
       var hora = params.get("hora") || "17:00 às 18:00 h";
@@ -726,8 +726,7 @@
         } catch (e) {}
       }
 
-      var today = new Date();
-      var isoToday = today.toISOString().slice(0, 10);
+      var isoToday = localIsoToday();
       document.getElementById("input-data").value = isoToday;
       document.getElementById("select-mes").value = isoToday.slice(0, 7);
 
@@ -925,6 +924,11 @@
 
     function pad2(n) {
       return n < 10 ? "0" + n : String(n);
+    }
+
+    function localIsoToday() {
+      var d = new Date();
+      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
     }
 
     function normalizeDataBr(val) {
